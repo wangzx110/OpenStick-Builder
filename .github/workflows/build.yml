@@ -6,6 +6,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -35,3 +37,11 @@ jobs:
         with:
           name: openstick-debian
           path: files/*
+
+      - name: Publish files as release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "build-${{ github.run_number }}" \
+            --title "build-${{ github.run_number }}" \
+            --notes "automated build" files/*
