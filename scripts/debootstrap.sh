@@ -51,15 +51,20 @@ echo ${HOST_NAME} > ${CHROOT}/etc/hostname
 sed -i "/localhost/ s/$/ ${HOST_NAME}/" ${CHROOT}/etc/hosts
 
 mkdir -p ${CHROOT}/etc/systemd/system
-cp -a configs/system/* ${CHROOT}/etc/systemd/system
+if ls configs/system/* > /dev/null 2>&1; then
+    cp -a configs/system/* ${CHROOT}/etc/systemd/system
+fi
 
 cp -a scripts/msm-firmware-loader.sh ${CHROOT}/usr/sbin
 
 mkdir -p ${CHROOT}/etc/NetworkManager/system-connections
-cp configs/*.nmconnection ${CHROOT}/etc/NetworkManager/system-connections
-chmod 0600 ${CHROOT}/etc/NetworkManager/system-connections/*
+if ls configs/*.nmconnection > /dev/null 2>&1; then
+    cp configs/*.nmconnection ${CHROOT}/etc/NetworkManager/system-connections
+    chmod 0600 ${CHROOT}/etc/NetworkManager/system-connections/*
+fi
 sed -i '/\[main\]/a dns=dnsmasq' ${CHROOT}/etc/NetworkManager/NetworkManager.conf
 
+mkdir -p ${CHROOT}/etc/udev/rules.d
 cat << EOF > ${CHROOT}/etc/udev/rules.d/99-nm-usb0.rules
 SUBSYSTEM=="net", ACTION=="add|change|move", ENV{DEVTYPE}=="gadget", ENV{NM_UNMANAGED}="0"
 EOF
@@ -73,7 +78,9 @@ mkdir -p ${CHROOT}/boot/extlinux
 cp configs/extlinux.conf ${CHROOT}/boot/extlinux
 
 mkdir -p ${CHROOT}/boot/dtbs/qcom
-cp dtbs/* ${CHROOT}/boot/dtbs/qcom
+if ls dtbs/* > /dev/null 2>&1; then
+    cp dtbs/* ${CHROOT}/boot/dtbs/qcom
+fi
 
 mkdir -p ${CHROOT}/lib/firmware/msm-firmware-loader
 
