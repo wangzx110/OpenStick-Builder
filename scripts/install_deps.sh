@@ -16,6 +16,7 @@ apt install -y \
     gcc-arm-none-eabi \
     libtool \
     make \
+    mmdebstrap \
     pkg-config \
     python3-cryptography \
     python3-pyasn1-modules \
