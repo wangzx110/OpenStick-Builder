@@ -6,6 +6,9 @@ HOST_NAME=${HOST_NAME=openstick-debian}
 
 say() { echo "[stage] $(date -u +%H:%M:%S) $*"; }
 
+export DEBIAN_FRONTEND=noninteractive
+export DEBCONF_NONINTERACTIVE_SEEN=true
+
 rm -rf ${CHROOT}
 
 say "1/6 debootstrap first stage: start"
@@ -17,11 +20,17 @@ QEMU=$(command -v qemu-aarch64-static || true)
 say "qemu-aarch64-static: ${QEMU}"
 if [ -n "${QEMU}" ]; then cp "${QEMU}" ${CHROOT}/usr/bin; fi
 
+mount -t proc proc ${CHROOT}/proc/
+mount -t sysfs sys ${CHROOT}/sys/
+mount -o bind /dev/ ${CHROOT}/dev/
+mount -o bind /dev/pts/ ${CHROOT}/dev/pts/
+mount -o bind /run ${CHROOT}/run/
+
 say "2/6 debootstrap second stage: start"
 if [ -n "${QEMU}" ]; then
-    timeout 2400 chroot ${CHROOT} qemu-aarch64-static /bin/bash /debootstrap/debootstrap --second-stage
+    timeout 2400 chroot ${CHROOT} qemu-aarch64-static /bin/sh -x /debootstrap/debootstrap --second-stage < /dev/null 2>&1
 else
-    timeout 2400 chroot ${CHROOT} /bin/bash /debootstrap/debootstrap --second-stage
+    timeout 2400 chroot ${CHROOT} /bin/sh -x /debootstrap/debootstrap --second-stage < /dev/null 2>&1
 fi
 say "2/6 debootstrap second stage: done"
 
@@ -31,18 +40,12 @@ deb http://deb.debian.org/debian-security/ ${RELEASE}-security main contrib non-
 deb http://deb.debian.org/debian ${RELEASE}-updates main contrib non-free-firmware
 EOF
 
-mount -t proc proc ${CHROOT}/proc/
-mount -t sysfs sys ${CHROOT}/sys/
-mount -o bind /dev/ ${CHROOT}/dev/
-mount -o bind /dev/pts/ ${CHROOT}/dev/pts/
-mount -o bind /run ${CHROOT}/run/
-
 cp scripts/setup.sh ${CHROOT}
 say "3/6 setup.sh inside chroot: start"
 if [ -n "${QEMU}" ]; then
-    timeout 2400 chroot ${CHROOT} qemu-aarch64-static /bin/sh -c /setup.sh
+    timeout 2400 chroot ${CHROOT} qemu-aarch64-static /bin/sh -x -c /setup.sh < /dev/null 2>&1
 else
-    timeout 2400 chroot ${CHROOT} /bin/sh -c /setup.sh
+    timeout 2400 chroot ${CHROOT} /bin/sh -x -c /setup.sh < /dev/null 2>&1
 fi
 say "3/6 setup.sh inside chroot: done"
 
