@@ -11,28 +11,27 @@ export DEBCONF_NONINTERACTIVE_SEEN=true
 
 rm -rf ${CHROOT}
 
-say "1/6 debootstrap first stage: start"
+say "1/6 debootstrap first stage on host: start"
 debootstrap --verbose --foreign --arch arm64 \
     --keyring /usr/share/keyrings/debian-archive-keyring.gpg ${RELEASE} ${CHROOT}
-say "1/6 debootstrap first stage: done"
+say "1/6 debootstrap first stage on host: done"
 
-QEMU=$(command -v qemu-aarch64-static || true)
-say "qemu-aarch64-static: ${QEMU}"
-if [ -n "${QEMU}" ]; then cp "${QEMU}" ${CHROOT}/usr/bin; fi
+say "registering arm64 binfmt for docker: start"
+docker run --privileged --rm tonistiigi/binfmt --install arm64
+say "registering arm64 binfmt for docker: done"
 
-mount -t proc proc ${CHROOT}/proc/
-mount -t sysfs sys ${CHROOT}/sys/
-mount -o bind /dev/ ${CHROOT}/dev/
-mount -o bind /dev/pts/ ${CHROOT}/dev/pts/
-mount -o bind /run ${CHROOT}/run/
-
-say "2/6 debootstrap second stage: start"
-if [ -n "${QEMU}" ]; then
-    timeout 2400 chroot ${CHROOT} qemu-aarch64-static /bin/sh -x /debootstrap/debootstrap --second-stage < /dev/null 2>&1
-else
-    timeout 2400 chroot ${CHROOT} /bin/sh -x /debootstrap/debootstrap --second-stage < /dev/null 2>&1
-fi
-say "2/6 debootstrap second stage: done"
+say "2/6 second stage inside arm64 container: start"
+docker run --rm --privileged --platform linux/arm64 \
+    -v "$(pwd)":/work -w /work \
+    debian:trixie sh -eu -c '
+      mount --bind /proc /work/rootfs/proc
+      mount --bind /sys /work/rootfs/sys
+      mount --bind /dev /work/rootfs/dev
+      mount --bind /dev/pts /work/rootfs/dev/pts
+      mount --bind /etc/resolv.conf /work/rootfs/etc/resolv.conf
+      chroot /work/rootfs /bin/bash /debootstrap/debootstrap --second-stage < /dev/null
+    '
+say "2/6 second stage inside arm64 container: done"
 
 cat << EOF > ${CHROOT}/etc/apt/sources.list
 deb http://deb.debian.org/debian ${RELEASE} main contrib non-free-firmware
@@ -40,18 +39,20 @@ deb http://deb.debian.org/debian-security/ ${RELEASE}-security main contrib non-
 deb http://deb.debian.org/debian ${RELEASE}-updates main contrib non-free-firmware
 EOF
 
-cp scripts/setup.sh ${CHROOT}
-say "3/6 setup.sh inside chroot: start"
-if [ -n "${QEMU}" ]; then
-    timeout 2400 chroot ${CHROOT} qemu-aarch64-static /bin/sh -x -c /setup.sh < /dev/null 2>&1
-else
-    timeout 2400 chroot ${CHROOT} /bin/sh -x -c /setup.sh < /dev/null 2>&1
-fi
-say "3/6 setup.sh inside chroot: done"
+cp scripts/setup.sh ${CHROOT}/setup.sh
 
-for a in proc sys dev/pts dev run; do
-    umount ${CHROOT}/${a}
-done;
+say "3/6 setup.sh inside arm64 container: start"
+docker run --rm --privileged --platform linux/arm64 \
+    -v "$(pwd)":/work -w /work \
+    debian:trixie sh -eu -c '
+      mount --bind /proc /work/rootfs/proc
+      mount --bind /sys /work/rootfs/sys
+      mount --bind /dev /work/rootfs/dev
+      mount --bind /dev/pts /work/rootfs/dev/pts
+      mount --bind /etc/resolv.conf /work/rootfs/etc/resolv.conf
+      chroot /work/rootfs /bin/sh -c /setup.sh < /dev/null
+    '
+say "3/6 setup.sh inside arm64 container: done"
 
 rm -f ${CHROOT}/setup.sh
 echo -n > ${CHROOT}/root/.bash_history
