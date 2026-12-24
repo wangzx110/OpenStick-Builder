@@ -84,8 +84,10 @@ fi
 
 mkdir -p ${CHROOT}/lib/firmware/msm-firmware-loader
 
+cp /usr/bin/qemu-aarch64-static ${CHROOT}/usr/bin/
+
 echo "PARTUUID=80780b1d-0fe1-27d3-23e4-9244e62f8c46\t/boot\text2\tdefaults\t0 2" > ${CHROOT}/etc/fstab
 
 say "4/6 rootfs tarball: start"
-tar cpzf rootfs.tgz -C ${CHROOT} .
+tar cpzf rootfs.tgz --exclude=./usr/bin/qemu-aarch64-static -C ${CHROOT} .
 say "4/6 rootfs tarball: done"
